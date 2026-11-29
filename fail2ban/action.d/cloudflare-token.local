@@ -1,0 +1,23 @@
+# Override for fail2ban's stock cloudflare-token action: call the Cloudflare API over IPv4 only.
+# Installed to /etc/fail2ban/action.d/ next to the stock .conf, which fail2ban reads first.
+#
+# Why: the fail2ban token is locked to the server's address (Client IP Address Filtering), and
+# the server reaches api.cloudflare.com over IPv6 by default. Over IPv6 Cloudflare answered
+# "Authentication error" even with the IPv6 address on the token (2026-11-29), so every ban
+# silently failed to reach Cloudflare (`curl -s` hides it). Over IPv4 (139.99.90.41) it works.
+# Same headers as the stock file, plus -4.
+[Definition]
+_cf_api_prms = -4 -H "Authorization: Bearer <cftoken>" -H "Content-Type: application/json"
+
+# Unban: the stock action sends its search with `curl -X GET --data-urlencode …`, i.e. in the
+# request BODY, which Cloudflare ignores. It then deletes the FIRST rule on the zone, whatever IP
+# that is. Found 2026-11-29: unbanning a test IP removed another banned scanner's rule. -G moves
+# the search into the query string. jq picks the rule only if its IP AND note match exactly, so
+# it never touches a rule fail2ban didn't make.
+actionunban = id=$(curl -s -G "<_cf_api_url>" \
+                  --data-urlencode "mode=<cfmode>" --data-urlencode "notes=<notes>" \
+                  --data-urlencode "configuration.target=<cftarget>" --data-urlencode "configuration.value=<ip>" \
+                  <_cf_api_prms> \
+                | jq -r --arg ip "<ip>" --arg n "<notes>" 'first(.result[]? | select(.configuration.value == $ip and .notes == $n) | .id) // empty')
+              if [ -z "$id" ]; then echo "<name>: no Cloudflare rule for <ip>"; exit 0; fi
+              curl -s -X DELETE "<_cf_api_url>/$id" <_cf_api_prms> --data '{"cascade": "none"}'

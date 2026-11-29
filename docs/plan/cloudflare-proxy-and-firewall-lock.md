@@ -41,14 +41,14 @@ firewall step has its own automatic undo timer (P6).
 
 Code: branch `feat/cloudflare-proxy-p0`. Each item ✅ once it's live on the server.
 
-1. ⏳ **Real visitor IP to the apps (Claude, infra PR).** Built as the `app_proxy` snippet, validated with the live Caddy 2026-11-29. In each proxied app block (app, api, mc,
+1. ✅ **Real visitor IP to the apps (Claude, infra PR).** `app_proxy` snippet, live 2026-11-29 (PR #13, loaded with a live reload). Behind Cloudflare it gets its first real test in P2. In each proxied app block (app, api, mc,
    mc-api, the wildcard and the rc* hosts), add:
    `reverse_proxy … { header_up X-Forwarded-For {client_ip} }`
    - Caddy has already resolved `{client_ip}` from `CF-Connecting-IP`, and only for Cloudflare
      ranges, so nobody can spoof it.
    - With a single value, `trust proxy 1` gives the real IP.
    - It changes nothing today for traffic that doesn't come through Cloudflare.
-2. ⬜ **Cloudflare settings check (owner, with Claude on a screenshot):**
+2. ⏳ **Cloudflare settings check (owner, with Claude on a screenshot).** Checked 2026-11-29: SSL Full ✅, Always Use HTTPS off ✅, Bot Fight Mode off ✅, Rocket Loader off ✅. The Cache Rule and the Configuration Rule were created, but their expressions match nothing; being fixed with `http.host in {…}`.
    - SSL **Full**.
    - **Always Use HTTPS OFF**.
    - Bot Fight Mode OFF.
@@ -58,18 +58,18 @@ Code: branch `feat/cloudflare-proxy-p0`. Each item ✅ once it's live on the ser
      ever cached.
    - A Configuration Rule turning **Browser Integrity Check off for `api` and `mc-api`**, so a
      courier, payment or Meta webhook with an unusual User-Agent is never challenged.
-3. ⏳ **The fail2ban replacement. Owner chose (a) on 2026-11-29.** Built: `cf_action` in the jail + the server-only `zz-ezycore-cloudflare.local`, config-tested on the server copy. Waits for the token.
+3. ✅ **The fail2ban replacement. Owner chose (a) on 2026-11-29.** Live: bans go to Cloudflare as IP Access Rules (18/18 in sync). It needed `action.d/cloudflare-token.local`: IPv4 only, plus an unban that doesn't delete the wrong rule (stock bug).
    - **(a), chosen:** keep fail2ban, and add its built-in `cloudflare-token` action so it also bans
      at Cloudflare. That needs one more token: Zone → Firewall Services → Edit, on ezycore.com only.
    - **(b)** Rely on Cloudflare's free managed rules plus one free rate-limit rule.
    Either way, the iptables ban keeps working for direct hits until P6.
-4. ⏳ **Cloudflare IP list check (Claude).** Built as `cloudflare/check-ips.sh`: weekly, alert-only, and it edits nothing (safer than rewriting configs from cron). Dry-run on the server passed, including a simulated missing range. Originally planned as:
+4. ✅ **Cloudflare IP list check (Claude).** Cron installed 2026-11-29. Built as `cloudflare/check-ips.sh`: weekly, alert-only, and it edits nothing (safer than rewriting configs from cron). Dry-run on the server passed, including a simulated missing range. Originally planned as:
    - a script that fetches `cloudflare.com/ips-v4` and `/ips-v6`;
    - it updates the Caddy `trusted_proxies`, fail2ban `ignoreip` and the P6 firewall rules;
    - it runs once a month from cron;
    - it alerts on Telegram when the list changes.
 
-5. ⏳ **Also in P0 (owner decisions 2026-11-29):** the fail2ban SSH jail is off (key-only login
+5. ✅ **Also in P0 (owner decisions 2026-11-29), all live:** the fail2ban SSH jail is off (key-only login
    confirmed with `sshd -T`). The tunnel connector moved into `cloudflare/docker-compose.yml`
    with the token in an env file, and the token gets rotated, because it leaked into a terminal
    through `docker inspect`.
