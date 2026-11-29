@@ -1,8 +1,8 @@
 # Put `*.ezycore.com` behind Cloudflare, then lock the firewall
 
-Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0 in progress.**
+Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0 + P1 done 2026-11-29; next is P2 (staging).**
 
-Progress: ⏳ P0 · ⬜ P1 · ⬜ P2 · ⬜ P3 · ⬜ P4 · ⬜ P5 · ⬜ P6 · ⬜ P7
+Progress: ✅ P0 · ✅ P1 · ⬜ P2 · ⬜ P3 · ⬜ P4 · ⬜ P5 · ⬜ P6 · ⬜ P7
 
 ## Why
 
@@ -37,7 +37,7 @@ firewall step has its own automatic undo timer (P6).
 
 ## Phases
 
-### ⏳ P0: preparation (no visible change)
+### ✅ P0: preparation (no visible change)
 
 Code: branch `feat/cloudflare-proxy-p0`. Each item ✅ once it's live on the server.
 
@@ -48,7 +48,7 @@ Code: branch `feat/cloudflare-proxy-p0`. Each item ✅ once it's live on the ser
      ranges, so nobody can spoof it.
    - With a single value, `trust proxy 1` gives the real IP.
    - It changes nothing today for traffic that doesn't come through Cloudflare.
-2. ⏳ **Cloudflare settings check (owner, with Claude on a screenshot).** Checked 2026-11-29: SSL Full ✅, Always Use HTTPS off ✅, Bot Fight Mode off ✅, Rocket Loader off ✅. The Cache Rule and the Configuration Rule were created, but their expressions match nothing; being fixed with `http.host in {…}`.
+2. ✅ **Cloudflare settings check (owner, with Claude on a screenshot).** Checked 2026-11-29: SSL Full, Always Use HTTPS off, Bot Fight Mode off, Rocket Loader off. A Cache Rule "No cache for APIs" (Bypass cache) and a Configuration Rule "Webhooks: no browser check" (Browser Integrity Check off) both use `http.host in {"api.ezycore.com" "mc-api.ezycore.com" "rc-api.ezycore.com" "rc-mc-api.ezycore.com"}`. The first version used `URI Full wildcard <host>` joined by AND, which matches nothing. To confirm in P2: `cf-cache-status: DYNAMIC` on rc-api.
    - SSL **Full**.
    - **Always Use HTTPS OFF**.
    - Bot Fight Mode OFF.
@@ -74,11 +74,15 @@ Code: branch `feat/cloudflare-proxy-p0`. Each item ✅ once it's live on the ser
    with the token in an env file, and the token gets rotated, because it leaked into a terminal
    through `docker inspect`.
 
-### ⬜ P1: individual records (owner, about 5 min, no visible change)
+### ✅ P1: individual records (owner, done 2026-11-29, no visible change)
 
-In the ezycore.com zone, add **grey** A records → `139.99.90.41` for: `app`, `api`, `mc`, `mc-api`,
-`rc`, `rc-api`, `rc-mc`, `rc-mc-api`. Same IP, still grey, so nothing changes. Claude checks each
-one with `dig`.
+One grey **A `origin` → `139.99.90.41`**, plus grey **CNAMEs → `origin.ezycore.com`** for `app`,
+`api`, `mc`, `mc-api`, `rc`, `rc-api`, `rc-mc` and `rc-mc-api`. Checked via 1.1.1.1 and 8.8.8.8,
+and all 8 hosts answer 200. The wildcard has no AAAA, so nothing is lost for IPv6.
+
+**Why CNAMEs to `origin` and not 8 A records:** the server IP is written in one record only, so a
+server move is one DNS edit. **Not `saas-origin`:** it is orange, and a grey CNAME to an orange
+record quietly resolves to Cloudflare, which would skip the staging test.
 
 ### ⬜ P2: staging first (owner switches orange, Claude tests)
 
@@ -132,6 +136,15 @@ Switch `rc`, `rc-api`, `rc-mc` and `rc-mc-api` to orange. Then:
 5. Make the rules survive a reboot, add them to `bootstrap.sh`, and document them in CLAUDE.md.
 
 ### ⬜ P7: cleanup and docs
+
+- Point the wildcard `*` and `saas-origin` at `origin.ezycore.com` too (CNAMEs), so the IP lives
+  only in `origin`. Then turn `origin` orange as well: with everything proxied and the firewall
+  locked, the IP no longer needs to be in public DNS. **Server-move checklist after that:**
+  - the `origin` record;
+  - the fail2ban token's IP filter;
+  - the GitHub Actions SSH host;
+  - `bootstrap.sh` + the server-only files.
+  Customer domains don't change, because they point at `shops.ezycore.com`.
 
 - Remove the Caddy `saas-test.ezycore.app` / `ezycore.app` test block, and the `saas-test`
   custom hostname (the owner deletes the ezycore.app hostname and its record).
