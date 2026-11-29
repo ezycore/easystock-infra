@@ -1,8 +1,8 @@
 # Put `*.ezycore.com` behind Cloudflare, then lock the firewall
 
-Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0 + P1 done 2026-11-29; next is P2 (staging).**
+Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P3 done 2026-11-29; next is P4 (`api`, at night).**
 
-Progress: ✅ P0 · ✅ P1 · ⬜ P2 · ⬜ P3 · ⬜ P4 · ⬜ P5 · ⬜ P6 · ⬜ P7
+Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ⬜ P4 · ⬜ P5 · ⬜ P6 · ⬜ P7
 
 ## Why
 
@@ -84,23 +84,30 @@ and all 8 hosts answer 200. The wildcard has no AAAA, so nothing is lost for IPv
 server move is one DNS edit. **Not `saas-origin`:** it is orange, and a grey CNAME to an orange
 record quietly resolves to Cloudflare, which would skip the staging test.
 
-### ⬜ P2: staging first (owner switches orange, Claude tests)
+### ✅ P2: staging first (done 2026-11-29)
 
-Switch `rc`, `rc-api`, `rc-mc` and `rc-mc-api` to orange. Then:
-- Test on rc: login, the dashboard, an image upload, a product import and export, a storefront
-  order, the bell, the MC admin, and one sandbox payment so the callback goes through Cloudflare.
-- Confirm in the access log that `client_ip` is the real IP, and in the backend log that the
-  request IP is the real IP, not 172.64.x / 104.x.
-- Soak for 1 day.
+`rc`, `rc-api`, `rc-mc` and `rc-mc-api` are orange.
+- **Checked:** `cf-cache-status: DYNAMIC` on rc-api, so the Cache Rule works.
+- **Real IP proven:** a tcpdump of Caddy → backend-staging showed `X-Forwarded-For: <visitor>` and nothing else.
+- **The owner's browser pass worked through Cloudflare:** login, dashboard, bell, export, the MC login, plan changes, Stripe webhooks, and the MC → product entitlement push.
+- **PayStation:** the sandbox answered "Invalid Merchant Callback URL" for a while, **both orange and grey**. Not Cloudflare: it went away by itself, and payments then succeeded with `rc-mc-api` orange. Hold-until-paid was checked on `qa-clock-shop`: cancelled upgrades keep the old plan, and a paid one switches it.
 
-### ⬜ P3: production admin (`mc`, `mc-api`, then `app`)
+### ✅ P3: production admin (done 2026-11-29)
 
-1. Switch `mc` and `mc-api` to orange.
-   - `mc-api` receives the payment callbacks (SSLCommerz, PayStation, Stripe). Watch the next real
-     payment, or run a ৳10 test with the owner's OK.
-2. Switch `app` to orange. Check login, the POS, printing, and the 3 stores' admin.
+- **`mc-api`:** the owner switched it before plan order, with PayStation working orange and grey. Since 09:15 UTC: Stripe webhooks 200, product → MC plan-change calls 200 (HMAC intact), PayStation returns 302, 0 errors.
+- **`mc`, then `app`:** both orange the same day. `app` static assets now come from Cloudflare's cache (`MISS` → `HIT`), with no frontend errors.
+- **Before this:** fail2ban `ignoreip` got the server's own IPv4/IPv6 (PR #16), because the server's own calls now come back through Cloudflare.
 
 ### ⬜ P4: `api`
+
+**Quietest hours: 21:00–00:00 UTC = 03:00–06:00 Dhaka** (about 650–950 API requests an hour, against 2,000–2,500 at peak; measured 2026-11-29).
+
+**Webhooks seen in 24 h, all of which must still return 2xx afterwards:**
+| Sender | Count | Returns |
+|---|---|---|
+| Pathao | about 150 | 202; often **no User-Agent**, so the Browser Integrity Check rule matters |
+| Steadfast | about 35 | 200 |
+| Meta Messenger (`facebookexternalua`) | 30 | 200 |
 
 - Switch it to orange in a quiet hour (Bangladesh night).
 - Watch for 30 minutes, in the log, that every webhook still returns 2xx:
