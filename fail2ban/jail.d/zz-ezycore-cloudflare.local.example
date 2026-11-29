@@ -1,0 +1,20 @@
+# Sends caddy-scanner bans to Cloudflare as well (see the caddy-scanner jail in ezycore.local).
+# NOT in git with real values. On the server:
+#   sudo install -m 600 /dev/null /etc/fail2ban/jail.d/zz-ezycore-cloudflare.local
+#   sudo nano /etc/fail2ban/jail.d/zz-ezycore-cloudflare.local    (paste the two lines, fill in)
+#   sudo fail2ban-client -t && sudo systemctl restart fail2ban
+# The name starts with zz- so fail2ban reads it after ezycore.local, and its cf_action wins.
+#
+# Token: Cloudflare → My Profile → API Tokens → Create Token → Custom token.
+#   Permissions: Zone → Firewall Services → Edit. Zone Resources: Include → Specific zone → ezycore.com.
+#   Nothing else. It can only add and remove IP Access Rules on that one zone.
+#   (A separate token from Caddy's DNS token, so each one can do one job.)
+# Zone id: Cloudflare → ezycore.com → Overview, right column → Zone ID.
+#
+# The rule applies to everything Cloudflare serves for the ezycore.com zone, including the store
+# domains on Cloudflare for SaaS. Bans show up under Security → WAF → Tools → IP Access Rules
+# with the note "Fail2Ban caddy-scanner", and are removed again when the ban ends.
+# Remove the file and restart fail2ban to go back to iptables-only bans.
+
+[caddy-scanner]
+cf_action = cloudflare-token[cfzone="<ZONE_ID>", cftoken="<API_TOKEN>"]

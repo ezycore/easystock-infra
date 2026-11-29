@@ -25,3 +25,7 @@ infra/logs/
 # server by backup/db-backup.sh and by hand-made dumps. Never in git. Note: backups/ is the
 # DATA folder; backup/ (singular) is the tracked script folder.
 backups/
+
+# fail2ban → Cloudflare token (fail2ban/jail.d/zz-ezycore-cloudflare.local.example). Lives only
+# in /etc/fail2ban/jail.d/ on the server; this rule stops a filled-in copy from being committed.
+fail2ban/jail.d/zz-ezycore-cloudflare.local

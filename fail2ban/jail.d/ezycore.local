@@ -1,5 +1,5 @@
 # fail2ban jails for the EzyCore VPS. Installed by bootstrap.sh to /etc/fail2ban/jail.d/.
-# Check: sudo fail2ban-client status sshd | sudo fail2ban-client status caddy-scanner
+# Check: sudo fail2ban-client status caddy-scanner
 # Unban: sudo fail2ban-client set <jail> unbanip <ip>
 
 [DEFAULT]
@@ -20,14 +20,13 @@ ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12
 bantime.increment = true
 bantime.maxtime = 4w
 
-# SSH password guessing. Password login is already off (keys only), so this is noise
-# reduction, not the defence: ~1,950 failed logins a day before 2026-11-19.
+# SSH jail OFF (owner decision 2026-11-29). Ubuntu's defaults-debian.conf turns it on; this
+# file is read after it and wins. Password and keyboard-interactive login are off (keys only,
+# checked with `sshd -T` that day), so guessing can't succeed and the jail added no defence.
+# What it could do is ban the owner's own IP after a few failed key attempts, and SSH is the
+# one door that must never close, because it is how every wrong ban gets undone.
 [sshd]
-enabled  = true
-backend  = systemd
-maxretry = 5
-findtime = 10m
-bantime  = 1h
+enabled  = false
 
 # Scanners probing for .env, .git, WordPress and PHP files (filter.d/caddy-scanner.conf).
 # Three probes in an hour → banned 24h from the web ports (80/443) only.
@@ -51,5 +50,15 @@ logpath  = /opt/easystock/infra/logs/access.log
 maxretry = 3
 findtime = 1h
 bantime  = 24h
+#
+# A ban is ALSO sent to Cloudflare (an IP Access Rule "block" on the ezycore.com zone) when
+# jail.d/zz-ezycore-cloudflare.local exists on the server. That file is not in git: it holds
+# the API token, see zz-ezycore-cloudflare.local.example. Why both: once a host is proxied by
+# Cloudflare, the attacker's connection reaches us FROM Cloudflare, so the iptables ban on
+# their real IP blocks nothing, while the Cloudflare rule stops them at the edge. The iptables
+# ban still matters for anyone hitting the server IP directly, until the firewall lock.
+# Without the file, cf_action stays empty and the jail bans in iptables only, as before.
+cf_action =
 action   = iptables-multiport[name=caddy-docker, chain=DOCKER-USER, port="80,443"]
            iptables-multiport[name=caddy-input, chain=INPUT, port="80,443"]
+           %(cf_action)s
