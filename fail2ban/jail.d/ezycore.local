@@ -6,11 +6,16 @@
 # Never ban:
 #  - loopback, and the Docker networks (172.16/12, 10/8): server-side renders reach the
 #    API from 172.18.0.1, so banning it would take every shop down.
+#  - this server's own public IPv4/IPv6. Once a host is behind Cloudflare, the server's calls to
+#    it (backend → mc-api, storefront SSR → api) go out and come back through Cloudflare, and
+#    Caddy logs our own address as the visitor. CHANGE THESE on a server move (see the server-move
+#    checklist in docs/plan/cloudflare-proxy-and-firewall-lock.md, P7).
 #  - Cloudflare. Some traffic arrives through Cloudflare's proxy (orange-cloud records,
 #    foreign domains pointed at us), and then client_ip is a Cloudflare address shared
 #    by thousands of real visitors. List from https://www.cloudflare.com/ips/ (recheck
 #    it once in a while). The same list is trusted_proxies in infra/Caddyfile: change both.
 ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12
+           139.99.90.41 2402:1f00:8000:800::29cd
            173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18
            108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17
            162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22

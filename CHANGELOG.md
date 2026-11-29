@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 - **Weekly Cloudflare IP range check** (`cloudflare/check-ips.sh`, cron Monday 09:30 Dhaka). It compares cloudflare.com/ips with Caddy's `trusted_proxies` and fail2ban's `ignoreip`, and posts to Telegram only when a range is missing or the list can't be fetched. It changes nothing.
 
 ### Changed
+- **fail2ban never bans this server's own IP** (139.99.90.41 and its IPv6). With `mc-api` (and soon `api`) behind Cloudflare, the server's own calls to them come back through Cloudflare and are logged under its public address, so a scanner-pattern match could otherwise ban the server itself. Change these on a server move.
 - **Every app gets a single visitor IP in `X-Forwarded-For`** (new `app_proxy` snippet in the Caddyfile, used by all app blocks). Behind Cloudflare, Caddy's default header is `<visitor>, <Cloudflare edge>`, and the backend (`trust proxy 1`) would take the Cloudflare edge as the client, so every shopper on that edge would share one rate limit. Today's traffic gets the same value as before. It's step P0 of `docs/plan/cloudflare-proxy-and-firewall-lock.md`, needed before `api`/`app` go behind Cloudflare.
 - **The fail2ban SSH jail is off.** Login is key-only (password and keyboard-interactive are off), so it added no defence and could only lock the owner out after a few failed attempts.
 
