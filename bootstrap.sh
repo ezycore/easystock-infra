@@ -65,6 +65,7 @@ F2B_SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/fail2ban"
 if [ -d "${F2B_SRC}" ] && [ -f /opt/easystock/infra/logs/access.log ]; then
   install -m 644 "${F2B_SRC}/filter.d/caddy-scanner.conf" /etc/fail2ban/filter.d/
   install -m 644 "${F2B_SRC}/jail.d/ezycore.local" /etc/fail2ban/jail.d/
+  install -m 644 "${F2B_SRC}/action.d/cloudflare-token.local" /etc/fail2ban/action.d/   # IPv4 + safe unban for the Cloudflare bans
   fail2ban-client -t && systemctl enable --now fail2ban && systemctl restart fail2ban
   # Weekly check that Cloudflare's IP ranges still match the lists above (cloudflare/check-ips.sh).
   REPO_ROOT="$(dirname "${F2B_SRC}")"

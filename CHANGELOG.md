@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 ### Added
 - **fail2ban can block scanners at Cloudflare too.** When the server has `/etc/fail2ban/jail.d/zz-ezycore-cloudflare.local` (a token and the zone id, template `fail2ban/jail.d/zz-ezycore-cloudflare.local.example`), every `caddy-scanner` ban also becomes a Cloudflare IP Access Rule on the ezycore.com zone, removed when the ban ends. Behind Cloudflare an attacker connects from a Cloudflare address, so the iptables ban alone stops nothing there. Without the file nothing changes.
 - **The Cloudflare Tunnel connector is in the repo** (`cloudflare/docker-compose.yml`, container `cloudflared`, image pinned to 2026.10.3). It was a hand-started `docker run` (`zealous_burnell`) with the token on its command line, where `docker inspect` showed it. The token now comes from `/opt/easystock/cloudflare/.env` (template `templates/cloudflared.env.example`).
+- **`fail2ban/action.d/cloudflare-token.local` fixes two problems in fail2ban's stock Cloudflare action** (found live 2026-11-29):
+  - **It now calls the API over IPv4 only.** Over IPv6 every ban failed silently with "Authentication error", because the token is locked to the server's address.
+  - **Unban now removes only the matching rule.** The stock unban sent its search in the request body, which Cloudflare ignores, so it **deleted the first rule on the zone**, whatever IP that was. The fixed unban searches in the query string, and deletes only a rule whose IP and "Fail2Ban caddy-scanner" note both match.
+  - Verified: a test ban and unban round-trip work, and the 18 live bans match the 18 Cloudflare rules.
 - **Weekly Cloudflare IP range check** (`cloudflare/check-ips.sh`, cron Monday 09:30 Dhaka). It compares cloudflare.com/ips with Caddy's `trusted_proxies` and fail2ban's `ignoreip`, and posts to Telegram only when a range is missing or the list can't be fetched. It changes nothing.
 
 ### Changed
@@ -21,7 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
   2. fail2ban: `sudo install -m 644 /opt/easystock/fail2ban/jail.d/ezycore.local /etc/fail2ban/jail.d/ && sudo fail2ban-client -t && sudo systemctl restart fail2ban`. Then `sudo fail2ban-client status` lists only `caddy-scanner`.
   3. Cron: `sudo install -m 644 /opt/easystock/cloudflare/check-ips.cron /etc/cron.d/ezycore-cloudflare-ips`.
   4. Tunnel (rotates the token, which leaked into a terminal 2026-11-29): owner refreshes the token in Zero Trust → Tunnels, writes it to `/opt/easystock/cloudflare/.env`, then `docker rm -f zealous_burnell && cd /opt/easystock/cloudflare && docker compose up -d`. dozzle and stats are down for the few seconds in between. Check that both open again.
-  5. Cloudflare bans (optional, when the owner has made the token): create the zz file as its template says, then `fail2ban-client -t` and restart again.
+  5. Cloudflare bans: `sudo install -m 644 /opt/easystock/fail2ban/action.d/cloudflare-token.local /etc/fail2ban/action.d/`, create the zz file as its template says, then `fail2ban-client -t` and restart. **Done on production 2026-11-29** (token: Zone → Firewall Services → Edit on ezycore.com, locked to the server IP).
 
 ### Deploy notes
 - **`templates/backend.env.example` documents `STOREFRONT_LIST_CACHE_MS`** (inventory-backend's storefront listing cache, optional: empty = 30 s, `0` = off). Nothing to set on the server for the default.
