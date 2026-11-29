@@ -1,0 +1,34 @@
+# Cloudflare Tunnel connector: serves dozzle.ezycore.com and stats.ezycore.com, both behind
+# Cloudflare Access. Caddy refuses those two names (see infra/Caddyfile), so the tunnel is the
+# only way in. The hostname → service mapping lives in the Cloudflare dashboard
+# (Zero Trust → Networks → Tunnels), not here.
+#
+# Until 2026-11-29 this ran as a hand-started `docker run … --token <token>` container
+# (zealous_burnell). That put the token in the container's command line, readable by anyone
+# who could run `docker inspect`, and it leaked into a terminal that way. Now the token comes
+# from an env file, so it never appears in the command line or in git.
+#
+# Token: Cloudflare → Zero Trust → Networks → Tunnels → this tunnel → Edit → copy the token
+# from the install command (the long string after --token). Then, ON THE SERVER:
+#   sudo install -m 600 /dev/null /opt/easystock/cloudflare/.env
+#   sudo nano /opt/easystock/cloudflare/.env        →  TUNNEL_TOKEN=<token>
+# Rotate: the same tunnel page → "Refresh token", put the new one in .env, then
+#   docker compose up -d --force-recreate cloudflared
+# Check: docker logs cloudflared | grep -i "registered tunnel connection"  (4 connections)
+#
+# Deploy: cd /opt/easystock/cloudflare && docker compose up -d
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.3     # bump deliberately; was :latest when hand-started
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run         # reads TUNNEL_TOKEN from the environment
+    env_file: .env
+    networks: [edge]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  edge:
+    external: true     # shared with Caddy, dozzle, stats-web and the app stacks

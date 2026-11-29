@@ -138,26 +138,42 @@
     abort @scanner_paths
 }
 
+# Proxy to an app and hand it exactly ONE visitor IP: `import app_proxy <container:port>`.
+# Every app block uses this instead of a bare reverse_proxy.
+#
+# Why: for a request that came through Cloudflare, Caddy's default X-Forwarded-For is
+# "<visitor>, <Cloudflare edge>" (it keeps the trusted proxy's header and appends the peer).
+# The backend reads it with `trust proxy 1`, which takes the LAST entry, so it would rate-limit
+# and log by Cloudflare edge address, and thousands of shoppers would share one limit.
+# {client_ip} is the address Caddy settled on, which is CF-Connecting-IP only when the peer is
+# in trusted_proxies above, so it can't be spoofed by connecting directly. For a request that
+# didn't come through Cloudflare it equals the peer address, the same value as before.
+(app_proxy) {
+    reverse_proxy {args[0]} {
+        header_up X-Forwarded-For {client_ip}
+    }
+}
+
 # ---------- PRODUCTION ----------
 app.ezycore.com {
     import access_log
     import block_exploit_headers
-    reverse_proxy frontend-prod:3000
+    import app_proxy frontend-prod:3000
 }
 api.ezycore.com {
     import access_log
     import block_scanner_paths
-    reverse_proxy backend-prod:5000
+    import app_proxy backend-prod:5000
 }
 mc.ezycore.com {
     import access_log
     import block_scanner_paths
-    reverse_proxy mc-admin-prod:4000
+    import app_proxy mc-admin-prod:4000
 }
 mc-api.ezycore.com {
     import access_log
     import block_scanner_paths
-    reverse_proxy mc-api-prod:6000
+    import app_proxy mc-api-prod:6000
 }
 
 # Dozzle — admin-only live log viewer (replaced Portainer 2026-08-04).
@@ -193,29 +209,29 @@ stats.ezycore.com {
     tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
     }
-    reverse_proxy frontend-prod:3000
+    import app_proxy frontend-prod:3000
 }
 
 # ---------- STAGING ----------
 rc.ezycore.com {
     import access_log_staging
     import block_exploit_headers
-    reverse_proxy frontend-staging:3000
+    import app_proxy frontend-staging:3000
 }
 rc-api.ezycore.com {
     import access_log_staging
     import block_scanner_paths
-    reverse_proxy backend-staging:5000
+    import app_proxy backend-staging:5000
 }
 rc-mc.ezycore.com {
     import access_log_staging
     import block_scanner_paths
-    reverse_proxy mc-admin-staging:4000
+    import app_proxy mc-admin-staging:4000
 }
 rc-mc-api.ezycore.com {
     import access_log_staging
     import block_scanner_paths
-    reverse_proxy mc-api-staging:6000
+    import app_proxy mc-api-staging:6000
 }
 
 # DNS records required for the blocks above (most-specific wins over the wildcard):
@@ -264,5 +280,5 @@ https:// {
     tls {
         on_demand
     }
-    reverse_proxy frontend-prod:3000
+    import app_proxy frontend-prod:3000
 }

@@ -55,8 +55,9 @@ ufw allow 443/udp   # HTTP/3 — Caddy publishes it
 ufw default deny incoming
 ufw --force enable
 
-# fail2ban: bans SSH guessers and the scanners Caddy already blocks (the why
-# is in fail2ban/jail.d/ezycore.local). The caddy-scanner jail reads Caddy's access log, which does
+# fail2ban: bans the scanners Caddy already blocks (the why is in fail2ban/jail.d/ezycore.local;
+# its SSH jail is switched off on purpose). Sending bans to Cloudflare as well needs the
+# server-only token file from fail2ban/jail.d/zz-ezycore-cloudflare.local.example. The caddy-scanner jail reads Caddy's access log, which does
 # not exist until Caddy has run once, so on a blank box this only installs the package.
 # Re-run bootstrap after Caddy is up, or copy the two files by hand (see CHANGELOG 2026-11-19).
 apt-get install -y fail2ban
@@ -65,6 +66,9 @@ if [ -d "${F2B_SRC}" ] && [ -f /opt/easystock/infra/logs/access.log ]; then
   install -m 644 "${F2B_SRC}/filter.d/caddy-scanner.conf" /etc/fail2ban/filter.d/
   install -m 644 "${F2B_SRC}/jail.d/ezycore.local" /etc/fail2ban/jail.d/
   fail2ban-client -t && systemctl enable --now fail2ban && systemctl restart fail2ban
+  # Weekly check that Cloudflare's IP ranges still match the lists above (cloudflare/check-ips.sh).
+  REPO_ROOT="$(dirname "${F2B_SRC}")"
+  [ -f "${REPO_ROOT}/cloudflare/check-ips.cron" ] && install -m 644 "${REPO_ROOT}/cloudflare/check-ips.cron" /etc/cron.d/ezycore-cloudflare-ips
 else
   echo "NOTE: fail2ban jails NOT installed yet (no repo copy next to this script, or Caddy has not logged yet)." >&2
 fi

@@ -19,6 +19,7 @@ staging/       # staging app stack   (compose only; .env.* live on the server)
 production/    # production app stack (compose only; .env.* live on the server)
 dozzle/        # live container log viewer (read-only socket; replaced Portainer)
 goaccess/      # traffic dashboard from Caddy's access log (stats.ezycore.com, tunnel + Access)
+cloudflare/    # Cloudflare Tunnel connector (dozzle + stats) + weekly Cloudflare IP range check
 templates/     # ⭐ the env registry — see below
 bootstrap.sh   # provision a blank Ubuntu 24.04 VPS (idempotent)
 ```
@@ -39,6 +40,7 @@ filling the blanks. **A var missing here does not exist**, as far as the next op
 | `mc-admin.env.example` | `mission-control/admin` → `.env.mc-admin` (`NODE_ENV` only) | **build** — same |
 | `infra.env.example` | Caddy → `/opt/easystock/infra/.env` | runtime (compose `${VAR}` substitution) |
 | `marketing.env.example` | `easystock-marketing` → Cloudflare Pages env vars (**no server, no container**) | build |
+| `cloudflared.env.example` | Cloudflare Tunnel connector → `/opt/easystock/cloudflare/.env` (`TUNNEL_TOKEN`) | runtime |
 
 ### The sync contract
 
@@ -100,9 +102,13 @@ left no IP, no user agent, nothing. Assume any host you add is invisible until y
   fills every 1.5–2 h), until 2026-11-16. Check the oldest file's date after any traffic jump.
 - **Real client IPs behind Cloudflare come from `CF-Connecting-IP`** (global `servers` block in the
   Caddyfile, since 2026-11-19). It is trusted only from Cloudflare's ranges, the same list as
-  `ignoreip` in `fail2ban/jail.d/ezycore.local`. Change both together, and re-check
-  https://www.cloudflare.com/ips/ now and then. A Cloudflare range missing from the list makes
-  `client_ip` a Cloudflare address again.
+  `ignoreip` in `fail2ban/jail.d/ezycore.local`. Change both together.
+  `cloudflare/check-ips.sh` compares both with https://www.cloudflare.com/ips/ every Monday and
+  alerts on Telegram. A Cloudflare range missing from the list makes `client_ip` a Cloudflare
+  address again.
+- **Apps get the visitor IP through the `app_proxy` snippet**, which sets `X-Forwarded-For` to
+  `{client_ip}` alone. A new app block must `import app_proxy <container:port>` instead of a bare
+  `reverse_proxy`, or behind Cloudflare the app sees the Cloudflare edge as the visitor.
 - **These files are sensitive and `infra/logs/` is gitignored.** Credentials in *headers* are redacted
   by Caddy (`log_credentials` is off — leave it off). Credentials in the *URL* are not, so the snippet
   carries an explicit redaction pattern for `/t/<token>` (order tracking), the courier webhook token
