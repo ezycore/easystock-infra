@@ -1,8 +1,8 @@
 # Put `*.ezycore.com` behind Cloudflare, then lock the firewall
 
-Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P3 done 2026-11-29; next is P4 (`api`, at night).**
+Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P5 done 2026-11-29: every host is behind Cloudflare except the grey `origin` record. Next: P6 (firewall lock) after 3 quiet days, earliest 2026-12-02.**
 
-Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ⬜ P4 · ⬜ P5 · ⬜ P6 · ⬜ P7
+Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ✅ P4 · ✅ P5 · ⬜ P6 · ⬜ P7
 
 ## Why
 
@@ -98,7 +98,17 @@ record quietly resolves to Cloudflare, which would skip the staging test.
 - **`mc`, then `app`:** both orange the same day. `app` static assets now come from Cloudflare's cache (`MISS` → `HIT`), with no frontend errors.
 - **Before this:** fail2ban `ignoreip` got the server's own IPv4/IPv6 (PR #16), because the server's own calls now come back through Cloudflare.
 
-### ⬜ P4: `api`
+### ✅ P4: `api` (done 2026-11-29 09:52 UTC = 15:52 Dhaka, the owner's call; quiet hours weren't needed)
+
+Watched for 25 minutes, with a before-snapshot to compare:
+- 1,125 requests through Cloudflare;
+- **0 5xx, 0 429**;
+- Pathao webhooks (no User-Agent) 202 via Cloudflare, Meta Messenger 200 via Cloudflare;
+- no visitor logged with a Cloudflare address;
+- the storefront SSR → api calls (939) went through Cloudflare under the server's IP, one bucket as before, none limited.
+
+Steadfast sent nothing in the window; it uses the same rule as Pathao.
+
 
 **Quietest hours: 21:00–00:00 UTC = 03:00–06:00 Dhaka** (about 650–950 API requests an hour, against 2,000–2,500 at peak; measured 2026-11-29).
 
@@ -117,7 +127,10 @@ record quietly resolves to Cloudflare, which would skip the staging test.
   - the frontend SSR.
 - Rollback: grey.
 
-### ⬜ P5: the wildcard `*.ezycore.com`
+### ✅ P5: the wildcard `*.ezycore.com` (done 2026-11-29 10:20 UTC)
+
+Shop subdomains answer the same through Cloudflare as direct: techhubbd and noorcollection `/shop` 200, uriibaba → uriibaba.com, bazarfresh 404 (store unpublished). Note: a bare `/` on a subdomain → `/login` is normal; the shop is at `/shop`. The edge serves Cloudflare's Universal cert (`ezycore.com`, `*.ezycore.com`).
+
 
 - Switch it to orange. That covers every shop subdomain, `connect.ezycore.com` and any future
   host.
