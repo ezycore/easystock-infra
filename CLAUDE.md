@@ -19,7 +19,7 @@ staging/       # staging app stack   (compose only; .env.* live on the server)
 production/    # production app stack (compose only; .env.* live on the server)
 dozzle/        # live container log viewer (read-only socket; replaced Portainer)
 goaccess/      # traffic dashboard from Caddy's access log (stats.ezycore.com, tunnel + Access)
-cloudflare/    # Cloudflare Tunnel connector (dozzle + stats) + weekly Cloudflare IP range check
+cloudflare/    # Cloudflare Tunnel connector (dozzle + stats), weekly IP range check, web-port firewall lock
 templates/     # ⭐ the env registry — see below
 bootstrap.sh   # provision a blank Ubuntu 24.04 VPS (idempotent)
 ```
@@ -142,6 +142,23 @@ Infra changes are released with their own version, like every EzyCore repo since
      empty `[Unreleased]` above it.
   3. Commit `chore(release): vX.Y.Z`; merge to the deploy branch.
   4. On the deployed commit: `git tag -a vX.Y.Z -m "vX.Y.Z"` and push the tag.
+
+## Firewall: web ports accept Cloudflare only (since 2026-12-02)
+
+`cloudflare/firewall-lock.sh` (installed as `/usr/local/sbin/ezycore-firewall-lock`, applied on
+boot by `ezycore-cf-lock.service`) drops TCP 80/443 from anything that isn't Cloudflare. SSH (22)
+is never touched.
+
+- **Rules:** IPv4 in `DOCKER-USER` (Docker-published ports bypass ufw and INPUT), IPv6 in `INPUT`
+  (Docker IPv6 is off, so `[::]:443` is docker-proxy on the host). Both jump to chain `ezy-cf-lock`.
+- **The allow-list is Caddy's `trusted_proxies`.** Change the Cloudflare ranges in the Caddyfile,
+  then run `sudo ezycore-firewall-lock on`. The script refuses to lock if it reads too few ranges.
+- **A hostname that isn't proxied by Cloudflare is offline.** A new host or customer domain must be
+  orange (or a Cloudflare for SaaS custom hostname → `shops.ezycore.com`) before it can work.
+- **Direct tests to the server IP time out** (`curl --resolve …:443:<ip>`). Test through
+  Cloudflare, or from the server itself.
+- **Emergency off:** `sudo ezycore-firewall-lock off` (`status` shows the rules). `ufw reload`
+  can drop the IPv6 rule; `sudo systemctl restart ezycore-cf-lock` puts it back.
 
 ## Rules for changing this repo
 

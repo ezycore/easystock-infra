@@ -12,7 +12,7 @@
 #
 # What it does:
 #   1. Non-root sudo user ("deploy") + copy root's SSH key
-#   2. Firewall (ufw): SSH + HTTP + HTTPS only, plus fail2ban
+#   2. Firewall (ufw): SSH + HTTP + HTTPS only, plus fail2ban; HTTP/HTTPS from Cloudflare only
 #   3. Time sync (NTP)  — CRITICAL: MC<->Backend HMAC rejects clock drift > 5 min
 #   4. Docker Engine + compose plugin; "deploy" runs docker without sudo
 #   5. Global container log rotation (so disks don't fill)
@@ -70,6 +70,14 @@ if [ -d "${F2B_SRC}" ] && [ -f /opt/easystock/infra/logs/access.log ]; then
   # Weekly check that Cloudflare's IP ranges still match the lists above (cloudflare/check-ips.sh).
   REPO_ROOT="$(dirname "${F2B_SRC}")"
   [ -f "${REPO_ROOT}/cloudflare/check-ips.cron" ] && install -m 644 "${REPO_ROOT}/cloudflare/check-ips.cron" /etc/cron.d/ezycore-cloudflare-ips
+  # Web ports 80/443 accept Cloudflare only (cloudflare/firewall-lock.sh; SSH untouched). Every public
+  # hostname must be proxied by Cloudflare first, or it goes offline. Enabled here, applied on boot.
+  if [ -f "${REPO_ROOT}/cloudflare/firewall-lock.sh" ]; then
+    install -m 755 "${REPO_ROOT}/cloudflare/firewall-lock.sh" /usr/local/sbin/ezycore-firewall-lock
+    install -m 644 "${REPO_ROOT}/cloudflare/ezycore-cf-lock.service" /etc/systemd/system/
+    systemctl daemon-reload && systemctl enable ezycore-cf-lock
+    echo "NOTE: firewall lock enabled for next boot. Apply now with: sudo systemctl start ezycore-cf-lock" >&2
+  fi
 else
   echo "NOTE: fail2ban jails NOT installed yet (no repo copy next to this script, or Caddy has not logged yet)." >&2
 fi
