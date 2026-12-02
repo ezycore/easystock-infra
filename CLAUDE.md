@@ -25,6 +25,7 @@ bootstrap.sh   # provision a blank Ubuntu 24.04 VPS (idempotent)
 ```
 
 Full runbook: `mission-control/docs/DEPLOYMENT.md` and `docs/deployment/DEPLOYMENT-RUNBOOK.md`.
+Connecting a merchant's custom domain, step by step: `docs/custom-domains.md`.
 
 ## `templates/` is the env registry (mandatory)
 
