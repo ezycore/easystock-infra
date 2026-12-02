@@ -270,10 +270,12 @@ saas-test.ezycore.app, ezycore.app {
 # cert on demand via HTTP-01, gated by the global `on_demand_tls { ask ... }`
 # block (only verified/active domains get a cert). Serves the PRODUCTION frontend.
 #
-# Staging custom domains are NOT supported: one catch-all → one upstream. A
-# customer publishes either  CNAME → connect.ezycore.com  (subdomain) or
-# A → <server IP>  (apex), plus the _ezycore-verify TXT record. Explicit hosts
-# and *.ezycore.com always win over this block. See CUSTOM-DOMAINS-P1.md.
+# Staging custom domains are NOT supported: one catch-all → one upstream.
+# Customer domains reach this block only through Cloudflare for SaaS: every address
+# is a CNAME → shops.ezycore.com (grey) plus a Custom Hostname, and the
+# _ezycore-verify TXT. Direct A records to the server IP and connect.ezycore.com
+# are retired (the firewall accepts Cloudflare only). Explicit hosts and
+# *.ezycore.com always win over this block. Runbook: docs/custom-domains.md.
 https:// {
     import access_log
     import block_exploit_headers
