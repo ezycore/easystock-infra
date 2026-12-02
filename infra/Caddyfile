@@ -234,9 +234,13 @@ rc-mc-api.ezycore.com {
     import app_proxy mc-api-staging:6000
 }
 
-# DNS records required for the blocks above (most-specific wins over the wildcard):
-#   @ (apex) → server IP      www → server IP      * (wildcard) → server IP
-# Apex/www certs use HTTP-01; the wildcard uses Cloudflare DNS-01 (token required).
+# DNS (ezycore.com zone, all proxied by Cloudflare since 2026-12-02): the server IP is in TWO
+# records, both A and proxied: `origin` (every host above and `*` CNAME to it) and `saas-origin`
+# (the Cloudflare for SaaS fallback origin; `shops` CNAMEs to it). saas-origin stays an A record on
+# purpose: switching it to a CNAME means delete + re-add, and the stores go down while the
+# fallback origin is missing. A server move = edit both.
+# The firewall accepts web traffic from Cloudflare only (cloudflare/firewall-lock.sh).
+# Certs: HTTP-01 through Cloudflare; the *.ezycore.com wildcard uses Cloudflare DNS-01 (token required).
 
 # ---------- FOREIGN DOMAINS ----------
 # smsmv.com is not ours: its DNS (behind Cloudflare) still points at this server.
@@ -248,20 +252,6 @@ rc-mc-api.ezycore.com {
 http://smsmv.com, http://*.smsmv.com {
     import access_log
     abort
-}
-
-# ---------- CLOUDFLARE FOR SAAS TEST (temporary, remove after the 2026-11 migration) ----------
-# Spare domain ezycore.app (no store on it) proves the new path before any real store moves.
-# The root ezycore.app is the case Cloudflare does not support with an A record on the Free plan:
-# it is a CNAME to shops.ezycore.com, flattened by its own Cloudflare zone, like the stores will be.
-# customer CNAME → shops.ezycore.com (proxied) → fallback origin saas-origin.ezycore.com → here.
-# It answers with what Caddy sees, so one curl shows the host, the visitor IP Caddy settled on,
-# and that its own Let's Encrypt cert (HTTP-01 through Cloudflare) was issued. Touches no app.
-saas-test.ezycore.app, ezycore.app {
-    import access_log
-    header Cache-Control "no-store"
-    respond "ezycore saas test: host={host} client_ip={client_ip} remote={remote_host} via_cf={header.CF-Ray}
-" 200
 }
 
 # ---------- CUSTOM DOMAINS (production only) ----------
