@@ -1,0 +1,22 @@
+# Re-applies the Cloudflare-only firewall for ports 80/443 after every boot (cloudflare/firewall-lock.sh,
+# installed as /usr/local/sbin/ezycore-firewall-lock so a git pull never races a running unit).
+# After docker.service because Docker creates the DOCKER-USER chain, and after ufw/fail2ban so our
+# IPv6 INPUT rule is inserted on top of theirs.
+# Install (bootstrap.sh does this): sudo install -m 755 /opt/easystock/cloudflare/firewall-lock.sh /usr/local/sbin/ezycore-firewall-lock
+#          sudo install -m 644 /opt/easystock/cloudflare/ezycore-cf-lock.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable ezycore-cf-lock
+[Unit]
+Description=EzyCore: allow web ports from Cloudflare only
+After=network-online.target docker.service ufw.service fail2ban.service
+# Wants, not Requires: a Docker restart keeps DOCKER-USER, and Requires would stop this unit
+# (ExecStop = unlock) on every Docker restart.
+Wants=network-online.target docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/ezycore-firewall-lock on
+ExecStop=/usr/local/sbin/ezycore-firewall-lock off
+
+[Install]
+WantedBy=multi-user.target

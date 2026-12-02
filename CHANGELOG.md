@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 ## [Unreleased]
 
 ### Added
+- **Web ports 80/443 accept Cloudflare only** (`cloudflare/firewall-lock.sh` + `ezycore-cf-lock.service`, P6 of the Cloudflare plan). Live on production 2026-12-02 09:14 UTC. A direct connection to the server IP now times out; SSH is untouched. The allow-list is Caddy's `trusted_proxies`, so the weekly `check-ips.sh` already watches it. **mejoss.com (inactive shop, DNS still pointing straight at the server) stops loading.**
 - **fail2ban can block scanners at Cloudflare too.** When the server has `/etc/fail2ban/jail.d/zz-ezycore-cloudflare.local` (a token and the zone id, template `fail2ban/jail.d/zz-ezycore-cloudflare.local.example`), every `caddy-scanner` ban also becomes a Cloudflare IP Access Rule on the ezycore.com zone, removed when the ban ends. Behind Cloudflare an attacker connects from a Cloudflare address, so the iptables ban alone stops nothing there. Without the file nothing changes.
 - **The Cloudflare Tunnel connector is in the repo** (`cloudflare/docker-compose.yml`, container `cloudflared`, image pinned to 2026.10.3). It was a hand-started `docker run` (`zealous_burnell`) with the token on its command line, where `docker inspect` showed it. The token now comes from `/opt/easystock/cloudflare/.env` (template `templates/cloudflared.env.example`).
 - **`fail2ban/action.d/cloudflare-token.local` fixes two problems in fail2ban's stock Cloudflare action** (found live 2026-11-29):
@@ -21,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 - **The fail2ban SSH jail is off.** Login is key-only (password and keyboard-interactive are off), so it added no defence and could only lock the owner out after a few failed attempts.
 
 ### Deploy notes
+- **Firewall lock (already applied on production 2026-12-02).** After `git pull`, re-install so the server copy matches the repo: `sudo install -m 755 /opt/easystock/cloudflare/firewall-lock.sh /usr/local/sbin/ezycore-firewall-lock && sudo install -m 644 /opt/easystock/cloudflare/ezycore-cf-lock.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl restart ezycore-cf-lock`. Check: `sudo ezycore-firewall-lock status`.
 - **P0 of the Cloudflare proxy plan.** After `git pull` on the server:
   1. Caddy: `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`. Check with a request to `api.ezycore.com` that the backend still logs the real visitor IP.
   2. fail2ban: `sudo install -m 644 /opt/easystock/fail2ban/jail.d/ezycore.local /etc/fail2ban/jail.d/ && sudo fail2ban-client -t && sudo systemctl restart fail2ban`. Then `sudo fail2ban-client status` lists only `caddy-scanner`.

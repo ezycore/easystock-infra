@@ -4,8 +4,9 @@
 #     address again, so logs, fail2ban and the apps' rate limits see Cloudflare, not visitors.
 #   - fail2ban `ignoreip` (/etc/fail2ban/jail.d/ezycore.local): a missing range means a
 #     scanner behind Cloudflare could get a whole Cloudflare edge banned.
-# After the firewall lock (docs/plan/cloudflare-proxy-and-firewall-lock.md, P6) the firewall
-# allow-list joins them, and a missing range there means visitors on that range can't connect.
+# The firewall lock (firewall-lock.sh, live since 2026-12-02) reads its allow-list from the same
+# Caddy `trusted_proxies`, so a missing range there also means visitors on that range CAN'T CONNECT.
+# After fixing the Caddyfile run `sudo ezycore-firewall-lock on` to reload the firewall.
 #
 # It changes nothing. It posts to Telegram when a range is missing or the list can't be fetched,
 # and stays silent when all is well. Fix by hand: update all lists in one commit.
@@ -45,7 +46,7 @@ for name in caddy jail; do
 done
 
 if [ -n "$problems" ]; then
-  telegram "⚠️ Cloudflare changed its IP ranges. Update infra/Caddyfile (trusted_proxies) and fail2ban/jail.d/ezycore.local (ignoreip) together:
+  telegram "⚠️ Cloudflare changed its IP ranges. Visitors on a missing range are blocked by the firewall. Update infra/Caddyfile (trusted_proxies) and fail2ban/jail.d/ezycore.local (ignoreip) together, reload Caddy, then run: sudo ezycore-firewall-lock on
 ${problems}List: https://www.cloudflare.com/ips/"
   exit 2
 fi

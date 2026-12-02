@@ -1,8 +1,8 @@
 # Put `*.ezycore.com` behind Cloudflare, then lock the firewall
 
-Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P5 done 2026-11-29: every host is behind Cloudflare except the grey `origin` record. Next: P6 (firewall lock) after 3 quiet days, earliest 2026-12-02.**
+Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P5 done 2026-11-29: every host is behind Cloudflare except the grey `origin` record. P6 (firewall lock) done 2026-12-02 09:14 UTC. Next: P7 cleanup.**
 
-Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ✅ P4 · ✅ P5 · ⬜ P6 · ⬜ P7
+Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ✅ P4 · ✅ P5 · ✅ P6 · ⬜ P7
 
 ## Why
 
@@ -138,7 +138,24 @@ Shop subdomains answer the same through Cloudflare as direct: techhubbd and noor
   Cloudflare.
 - The wildcard renewal is due before 28 Dec. Check that it happened.
 
-### ⬜ P6: firewall lock (after at least 3 days with no shopper traffic arriving direct)
+### ✅ P6: firewall lock (done 2026-12-02 09:14 UTC)
+
+**Result.** Precheck 29 Nov 12:00 → 2 Dec 08:50 UTC (247k requests): direct traffic was scanners
+on every host except **mejoss.com** (~180 shopper IPs; Spaceship DNS, apex A → server IP). Mejoss is
+inactive and its store has been `STORE_NOT_PUBLISHED` (homepage 404) since at least 19 Nov, so the
+owner chose to lock anyway; mejoss.com now times out. `www.mejoss.com` (CNAME `connect.ezycore.com`)
+already failed TLS at Cloudflare since P5 turned `*` orange. Nothing else uses `connect`: new custom
+domains are admin-assisted and point at `shops.ezycore.com`.
+
+Built as `cloudflare/firewall-lock.sh` (allow-list = Caddy `trusted_proxies`, 15 IPv4 + 7 IPv6) and
+`ezycore-cf-lock.service`. IPv4 went in `DOCKER-USER`; IPv6 in `INPUT`, because Docker IPv6 is off
+and `[::]:443` is docker-proxy on the host. Applied with a 10-minute undo timer, cancelled after:
+- direct v4 (`--resolve app.ezycore.com:443:139.99.90.41`), v4 port 80 and v6: all time out;
+- app, api, mc, mc-api, the 3 stores, admin.uriibaba, techhubbd/shop, rc, rc-api: normal answers;
+- ~200 live requests in the first minute, all 2xx/3xx, no 5xx; drop counters rising;
+- SSH works. Enabled for boot. Steadfast webhooks had been confirmed via Cloudflare (87 × 200).
+
+Planned as:
 
 1. Claude re-runs the direct-traffic count per host. Only scanners may be left.
 2. Rules in the `DOCKER-USER` chain (IPv4 and IPv6):
@@ -170,7 +187,8 @@ Shop subdomains answer the same through Cloudflare as direct: techhubbd and noor
   custom hostname (the owner deletes the ezycore.app hostname and its record).
 - Update the Caddyfile comments ("DNS records required"), CLAUDE.md, the CHANGELOG,
   `mission-control/docs/EZYCORE_MASTER_REFERENCE.md`, the `vps-edge-hardening` notes and the
-  custom-domains doc (`connect.ezycore.com` is now behind Cloudflare).
+  custom-domains doc (`connect.ezycore.com` is now behind Cloudflare and has no live user; mejoss
+  was its only one). Delete the `connect` name, or leave it to the wildcard.
 - Optional, later: switch SSL to **Full (strict)**. Every origin cert is a real Let's Encrypt
   cert, so it should work, but test it on staging first.
 
