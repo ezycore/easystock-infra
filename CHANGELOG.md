@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+### Removed
+- **The Cloudflare for SaaS test block** (`saas-test.ezycore.app`, `ezycore.app`) in the Caddyfile. All 3 stores have run on that path since 2026-11-20. Those hosts now fall into the custom-domain catch-all, whose `ask` refuses them.
+
 ### Added
 - **Web ports 80/443 accept Cloudflare only** (`cloudflare/firewall-lock.sh` + `ezycore-cf-lock.service`, P6 of the Cloudflare plan). Live on production 2026-12-02 09:14 UTC. A direct connection to the server IP now times out; SSH is untouched. The allow-list is Caddy's `trusted_proxies`, so the weekly `check-ips.sh` already watches it. **mejoss.com (inactive shop, DNS still pointing straight at the server) stops loading.**
 - **`docs/custom-domains.md`: the full runbook for connecting a merchant's own domain** (admin-assisted, through Cloudflare for SaaS): DNS move when the root can't take a CNAME, the ownership TXT, Custom Hostnames, CNAME → `shops.ezycore.com`, test and activate, removal, and a troubleshooting table. It records an ordering rule from the code: Caddy gets a certificate only after the TXT check (`verified`), and `www`/`admin` only after the root is `active`.

@@ -1,8 +1,8 @@
 # Put `*.ezycore.com` behind Cloudflare, then lock the firewall
 
-Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P5 done 2026-11-29: every host is behind Cloudflare except the grey `origin` record. P6 (firewall lock) done 2026-12-02 09:14 UTC. Next: P7 cleanup.**
+Status: **approved 2026-11-29 (fail2ban option (a), SSH jail off, tunnel token rotated). P0–P5 done 2026-11-29: every host is behind Cloudflare except the grey `origin` record. P6 (firewall lock) done 2026-12-02 09:14 UTC. P7 (cleanup) done 2026-12-02: the server IP is only in `origin` and `saas-origin`, both proxied.**
 
-Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ✅ P4 · ✅ P5 · ✅ P6 · ⬜ P7
+Progress: ✅ P0 · ✅ P1 · ✅ P2 · ✅ P3 · ✅ P4 · ✅ P5 · ✅ P6 · ✅ P7
 
 ## Why
 
@@ -172,7 +172,19 @@ Planned as:
    - SSH still works.
 5. Make the rules survive a reboot, add them to `bootstrap.sh`, and document them in CLAUDE.md.
 
-### ⬜ P7: cleanup and docs
+### ✅ P7: cleanup and docs (done 2026-12-02)
+
+**Result.** Owner: `*` → CNAME `origin`, `origin` orange (all hosts checked through Cloudflare
+afterwards: app, mc, mc-api, rc, the 3 stores, a shop subdomain, dozzle/stats). The GitHub deploy
+`SSH_HOST` secret dates from 2026-08-01, so it is the IP, not `origin`; SSH is unaffected.
+Infra: the `saas-test.ezycore.app` / `ezycore.app` Caddy block removed, Caddyfile DNS comment,
+CLAUDE.md "Server move", fail2ban comment. Runbook `docs/custom-domains.md` (PR #21). Master
+reference VII.5 updated. `saas-origin` stays an A record (proxied): turning it into a CNAME
+means delete + re-add, and every store is down while the fallback origin is missing, for no
+gain beyond one fewer edit on a server move. Owner: delete the `saas-test.ezycore.app` and
+`ezycore.app` custom hostnames. SSL Full (strict): not done, optional.
+
+Planned as:
 
 - Point the wildcard `*` and `saas-origin` at `origin.ezycore.com` too (CNAMEs), so the IP lives
   only in `origin`. Then turn `origin` orange as well: with everything proxied and the firewall

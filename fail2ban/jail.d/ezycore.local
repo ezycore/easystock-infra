@@ -61,7 +61,8 @@ bantime  = 24h
 # the API token, see zz-ezycore-cloudflare.local.example. Why both: once a host is proxied by
 # Cloudflare, the attacker's connection reaches us FROM Cloudflare, so the iptables ban on
 # their real IP blocks nothing, while the Cloudflare rule stops them at the edge. The iptables
-# ban still matters for anyone hitting the server IP directly, until the firewall lock.
+# ban is a second layer: since 2026-12-02 the firewall drops every non-Cloudflare connection
+# to 80/443 anyway (cloudflare/firewall-lock.sh).
 # Without the file, cf_action stays empty and the jail bans in iptables only, as before.
 cf_action =
 action   = iptables-multiport[name=caddy-docker, chain=DOCKER-USER, port="80,443"]

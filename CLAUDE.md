@@ -158,6 +158,10 @@ is never touched.
   orange (or a Cloudflare for SaaS custom hostname → `shops.ezycore.com`) before it can work.
 - **Direct tests to the server IP time out** (`curl --resolve …:443:<ip>`). Test through
   Cloudflare, or from the server itself.
+- **Server move:** the IP lives in two DNS records, `origin` (everything else CNAMEs to it) and
+  `saas-origin` (Cloudflare for SaaS fallback origin, kept an A record on purpose). Change both, then the fail2ban `ignoreip` own-IP line, the Cloudflare fail2ban token's IP filter, the
+  GitHub `SSH_HOST` secrets, and run `bootstrap.sh` + copy the server-only files. Customer domains
+  point at `shops.ezycore.com` and need nothing.
 - **Emergency off:** `sudo ezycore-firewall-lock off` (`status` shows the rules). `ufw reload`
   can drop the IPv6 rule; `sudo systemctl restart ezycore-cf-lock` puts it back.
 
