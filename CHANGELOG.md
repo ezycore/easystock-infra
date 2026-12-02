@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+### Changed
+- **uriibaba's old shawl links redirect to silsilalifestyle.com** (302, Caddy custom-domain block). uriibaba no longer sells shawls; its other old WooCommerce links already go to the matching category through the in-app redirect table. Needs a Caddy reload after `git pull`.
+
 ### Removed
 - **The Cloudflare for SaaS test block** (`saas-test.ezycore.app`, `ezycore.app`) in the Caddyfile. All 3 stores have run on that path since 2026-11-20. Those hosts now fall into the custom-domain catch-all, whose `ask` refuses them.
 

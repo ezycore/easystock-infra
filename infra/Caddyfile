@@ -272,5 +272,14 @@ https:// {
     tls {
         on_demand
     }
+    # uriibaba no longer sells shawls; its old WooCommerce shawl links (/product/shawl-ub013 …,
+    # ~650 hits in 2 weeks) go to the owner's shawl brand. 302 on purpose: easy to change or
+    # drop, nothing cached for good. Its other old links use the in-app redirect table
+    # (storefrontredirects, source woocommerce-export-2026-12-02), which can't target another site.
+    @uriibaba_shawl {
+        host uriibaba.com www.uriibaba.com
+        path /product/shawl-*
+    }
+    redir @uriibaba_shawl https://silsilalifestyle.com/ 302
     import app_proxy frontend-prod:3000
 }
